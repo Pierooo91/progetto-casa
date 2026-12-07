@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progetto casa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#c4532d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Casa">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: pratico e chiaro, come una scheda di sopralluogo ben tenuta.
+   IDEA: il fascicolo delle visite: a sinistra la classifica, a destra la scheda della casa.
+   PICTURE: la classifica stessa, con il punteggio finale come barra e il giudizio a colori.
+   COLOUR and TYPE: bianco, inchiostro antracite, terracotta dei tetti come accento; verde/giallo/arancio per bene/a metà/male. Figtree.
+   LAYOUT: due colonne su iPad orizzontale, una colonna con "indietro" sotto 760px. */
+:root{color-scheme:light;--bg:#f4f3f1;--card:#fff;--ink:#1f2328;--mute:#626872;--line:#e2dfda;--acc:#c4532d;--acc2:#2f4b6e;--ok:#2e8b57;--mid:#d39b16;--ko:#d0553a;--okbg:#e3f3ea;--midbg:#fbf0d4;--kobg:#fbe3dc;--chip:#efece8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#16181b;--card:#202327;--ink:#ecebe8;--mute:#a3a8b0;--line:#33373d;--acc:#e3734f;--acc2:#8fb0d8;--ok:#5cc28a;--mid:#e8b84a;--ko:#ef7d5f;--okbg:#1e3a2b;--midbg:#3b3219;--kobg:#43251d;--chip:#2b2f34}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#16181b;--card:#202327;--ink:#ecebe8;--mute:#a3a8b0;--line:#33373d;--acc:#e3734f;--acc2:#8fb0d8;--ok:#5cc28a;--mid:#e8b84a;--ko:#ef7d5f;--okbg:#1e3a2b;--midbg:#3b3219;--kobg:#43251d;--chip:#2b2f34}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px max(2.5vw,14px) 0}
+.top h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.top h1 svg{flex:none}
+.hrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hrow .sp{flex:1}
+.budget{font-size:14px;color:var(--mute)}
+.budget b{color:var(--ink)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--ko);border-color:var(--ko);background:transparent}
+.tabs{display:flex;gap:4px;margin-top:10px}
+.tab{min-height:44px;padding:0 12px;white-space:nowrap;border:0;background:none;border-bottom:3px solid transparent;font-weight:600;color:var(--mute)}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.note{margin:10px max(2.5vw,14px) 0;padding:10px 14px;border-radius:12px;background:var(--midbg);font-size:14px;display:none}
+.note.on{display:block}
+</style>
+<header class="top">
+  <div class="hrow">
+    <h1><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 14 15 4l12 10" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 12v13h16V12" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/><rect x="12.5" y="17" width="5" height="8" rx="1" fill="var(--acc)"/></svg>Progetto casa</h1>
+    <span class="budget" id="budgetTxt"></span>
+    <span class="sp"></span>
+    <button class="btn" id="bkTop" type="button">Backup</button>
+    <button class="btn pri" id="addBtn" type="button">+ Nuova casa</button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-v="case" aria-selected="true" type="button">Classifica</button>
+    <button class="tab" role="tab" data-v="imp" aria-selected="false" type="button">Impostazioni</button>
+    <button class="tab" role="tab" data-v="guida" aria-selected="false" type="button">Come funziona</button>
+  </nav>
+</header>
+<div class="note" id="status" role="status"></div>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:16px;padding:14px max(2.5vw,14px) 40px;max-width:1400px;margin:0 auto}
+.list{display:flex;flex-direction:column;gap:10px;position:sticky;top:132px;max-height:calc(100vh - 146px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:20px}
+.tools{display:flex;gap:8px}
+.tools input,.tools select{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:16px}
+.tools input{flex:1}
+.hc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.hc[aria-current=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.rk{grid-row:span 3;font-size:28px;font-weight:800;color:var(--acc2);text-align:center;line-height:1}
+.rk small{display:block;font-size:11px;font-weight:600;color:var(--mute)}
+.hn{font-weight:700;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ha{grid-column:2/4;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs{font-size:22px;font-weight:800;text-align:right}
+.bar{grid-column:2/4;height:8px;border-radius:5px;background:var(--chip);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px}
+.meta{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px;font-size:13px;align-items:center}
+.pill{display:inline-flex;align-items:center;min-height:24px;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;background:var(--chip)}
+.p-ok{background:var(--okbg);color:var(--ok)}.p-mid{background:var(--midbg);color:var(--mid)}.p-ko{background:var(--kobg);color:var(--ko)}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{padding:30px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:16px}
+</style>
+<main class="wrap" id="vCase">
+  <section class="list" id="list" aria-label="Classifica delle case">
+    <div class="tools">
+      <input id="q" type="search" placeholder="Cerca soprannome o indirizzo" aria-label="Cerca">
+      <select id="sort" aria-label="Ordina">
+        <option value="rank">Classifica</option><option value="prezzo">Prezzo</option><option value="eurmq">€/m²</option><option value="score">Punteggio</option><option value="new">Ultime aggiunte</option>
+      </select>
+    </div>
+    <div id="cards"><div class="empty">Caricamento delle case…</div></div>
+  </section>
+
+<style>
+.ed{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(16px,2.4vw,26px);display:flex;flex-direction:column;gap:22px}
+.back{display:none}
+.edhead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:start}
+.nm{width:100%;font-size:clamp(24px,3vw,34px);font-weight:800;border:0;border-bottom:2px solid var(--line);background:none;padding:4px 0;line-height:1.1}
+.nm:focus{outline:none;border-bottom-color:var(--acc)}
+.ad{width:100%;font-size:16px;border:0;border-bottom:1px solid var(--line);background:none;padding:6px 0;color:var(--mute)}
+.ad:focus{outline:none;border-bottom-color:var(--acc);color:var(--ink)}
+.maps{font-size:14px;color:var(--acc2);font-weight:600}
+.verdict{grid-row:span 3;text-align:right;min-width:150px}
+.big{font-size:56px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:18px;color:var(--mute);font-weight:600}
+.vlab{margin-top:6px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.sum div{background:var(--bg);border-radius:12px;padding:10px 12px}
+.sum b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.sum span{font-size:12.5px;color:var(--mute)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.fld label,.fl{display:block;font-size:13px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.fld input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.ro{min-height:48px;display:flex;align-items:center;padding:0 12px;border-radius:12px;background:var(--chip);font-size:18px;font-weight:600}
+.sec h3{margin:0 0 10px;font-size:13px;letter-spacing:.02em;color:var(--acc);font-weight:800;text-transform:uppercase}
+.sec h3 em{font-style:normal;color:var(--mute);font-weight:600;text-transform:none;letter-spacing:0}
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px 22px}
+.it .lt{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.it .lt b{font-size:15px}
+.w{font-size:12px;color:var(--mute);white-space:nowrap}
+.hint{font-size:12.5px;color:var(--mute);margin:2px 0 6px;line-height:1.35}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-height:44px;padding:0 8px;border-radius:11px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:14.5px;white-space:nowrap}
+.seg button[aria-pressed=true].v-ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg button[aria-pressed=true].v-mid{background:var(--mid);border-color:var(--mid);color:#1f1a0e}
+.seg button[aria-pressed=true].v-ko{background:var(--ko);border-color:var(--ko);color:#fff}
+.it.unk .lt b::after{content:" · da verificare";color:var(--mid);font-weight:600;font-size:12.5px}
+textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px;font-size:16px;line-height:1.5;resize:vertical}
+.foot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:16px}
+.foot .sp{flex:1}
+.saved{font-size:13px;color:var(--mute)}
+@media(max-width:760px){
+  .wrap{grid-template-columns:minmax(0,1fr)}
+  .list{position:static;max-height:none;overflow:visible}
+  .wrap.det .list{display:none}.wrap:not(.det) .ed{display:none}
+  .back{display:inline-flex;align-self:flex-start}
+  .edhead{grid-template-columns:minmax(0,1fr)}.verdict{grid-row:auto;text-align:left}
+  .rows{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+  <section class="ed" id="ed" aria-label="Scheda della casa">
+    <div class="empty">Scegli una casa dalla classifica o aggiungine una nuova.</div>
+  </section>
+</main>
+
+<style>
+.page{max-width:980px;margin:0 auto;padding:16px max(2.5vw,14px) 48px;display:none}
+.page.on{display:block}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(16px,2.4vw,26px);margin-bottom:16px}
+.box h2{margin:0 0 4px;font-size:22px}
+.box p.d{margin:0 0 14px;color:var(--mute);font-size:14.5px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 18px}
+.step{display:flex;align-items:center;gap:8px}
+.step button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:20px;font-weight:700}
+.step output{min-width:44px;text-align:center;font-size:20px;font-weight:800}
+.stepw{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.guida p,.guida li{max-width:70ch}
+.guida li{margin-bottom:6px}
+</style>
+<section class="page" id="vImp" aria-label="Impostazioni">
+  <div class="box" id="bkBox"><h2>Backup</h2><p class="d">Le case sono salvate solo su questo iPad. Salva un backup ogni tanto e conservalo in File o su iCloud: se i dati si perdono, lo ricarichi da qui. Il file di backup puoi anche mandarlo a Claude.</p>
+    <div class="foot" style="border:0;padding:0"><button class="btn pri" id="bkSave" type="button">Salva backup</button><label class="btn" for="bkFile" style="display:inline-flex;align-items:center">Carica da backup…</label><input id="bkFile" type="file" accept=".json,application/json" hidden></div>
+    <p class="saved" id="bkMsg" style="margin:10px 0 0"></p></div>
+  <div class="box"><h2>Budget</h2><p class="d">Prezzo massimo di acquisto. Sopra questa cifra la casa perde punti a scaglioni.</p>
+    <div class="grid2"><div class="fld"><label for="sBudget">Budget acquisto massimo (€)</label><input id="sBudget" inputmode="numeric" data-k="budget"></div></div></div>
+  <div class="box"><h2>Pesi delle caratteristiche</h2><p class="d">3 = molto importante, 1 = poco, 0 = non conta. Posizione e contesto non hanno peso: moltiplicano il punteggio.</p><div id="sWeights"></div></div>
+  <div class="box"><h2>Fattore zona</h2><p class="d">Posizione e contesto si moltiplicano tra loro. Esempio: entrambi Scarso = ×0,25.</p><div class="grid2" id="sZone"></div></div>
+  <div class="box"><h2>Penalità e soglie</h2><p class="d">Punti tolti al punteggio finale e soglie del giudizio.</p><div class="grid2" id="sPen"></div></div>
+  <div class="box"><h2>Quanto vale ogni giudizio</h2><p class="d">1 = pieno punteggio, 0 = nessun punto.</p><div class="grid2" id="sVal"></div></div>
+    <div class="box"><button class="btn" id="copyAll" type="button">Copia tutte le case come tabella per Excel</button> <span class="saved" id="copyMsg"></span></div>
+</section>
+<section class="page guida" id="vGuida" aria-label="Come funziona">
+  <div class="box">
+    <h2>Come funziona</h2>
+    <ol>
+      <li><b>Nuova visita:</b> tocca “+ Nuova casa”, scrivi un soprannome o l'indirizzo e compila quello che sai. Si salva da sola mentre scrivi.</li>
+      <li><b>Giudizi:</b> tocca un pulsante per sceglierlo, toccalo di nuovo per toglierlo. Verde = bene, giallo = a metà, arancione = male. Se non lo sai lascia vuoto: non conta né a favore né contro, e la voce resta segnata “da verificare”.</li>
+      <li><b>Punteggio</b> = media pesata delle caratteristiche compilate (0–100), zona esclusa.</li>
+      <li><b>Punteggio finale</b> = Punteggio × Fattore zona − penalità (requisito minimo “Con lavori” o “No”, prezzo sopra budget a scaglioni).</li>
+      <li><b>Giudizio:</b> da approfondire, valutabile o debole secondo le soglie. Una casa sopra budget e non trattabile va sempre in fondo alla classifica.</li>
+      <li><b>Lavori</b> (solo informativo, non toglie punti): Pronta se tutto lo stato è buono; Piccoli lavori se qualcosa è da sistemare o al massimo una voce da rifare (impianti esclusi); Da ristrutturare se gli impianti sono da rifare o due o più voci sono da rifare/cambiare.</li>
+      <li>A parità di punteggio vince il prezzo più basso.</li>
+    </ol>
+    <p>I dati stanno solo su questo iPad, dentro l'app: non servono account né internet. Usatela sempre dall'icona sulla schermata Home, perché Safari e l'icona hanno memorie separate. Dopo ogni visita conviene toccare “Backup” e salvare il file in File o su iCloud.</p>
+  </div>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.dlg.on{display:flex}
+.dlg div{background:var(--card);border-radius:18px;padding:22px;max-width:420px;width:100%}
+.dlg p{margin:0 0 16px}
+.dlg .foot{border:0;padding:0}
+</style>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div><p id="dlgT"></p><div class="foot"><span class="sp"></span><button class="btn" id="dlgNo" type="button">Annulla</button><button class="btn danger" id="dlgYes" type="button">Elimina</button></div></div></div>
+
+<script>
+{
+const BDS=['Buono','Discreto','Scarso'], SN=['SI','NO'], STA=['Buono','Da sistemare','Da rifare'];
+const SECS=[
+ {id:'tratt',t:'Trattativa',f:[
+  {k:'tratt',l:'Trattabile',o:SN,h:'Il prezzo si può trattare.'},
+  {k:'req',l:'Requisito minimo',o:['Sì','Con lavori','No'],h:'2 bagni, almeno 2 camere e soggiorno. “Con lavori”: si ottiene ricavando una stanza o un bagno.'}]},
+ {id:'zona',t:'Zona',sub:'moltiplica il punteggio',f:[
+  {k:'pos',l:'Posizione',o:BDS,z:1,h:'Rispetto a traffico, lavoro e zone di interesse.'},
+  {k:'cont',l:'Contesto',o:BDS,z:1,h:'Zona tranquilla o malfamata.'}]},
+ {id:'edif',t:'Edificio',f:[
+  {k:'cond',l:'Condominio',o:BDS,h:'Androne, cielini dei balconi, tetto, facciate.'},
+  {k:'auto',l:'Posto auto',o:SN},{k:'pert',l:'Pertinenze',o:SN,h:'Cantina o soffitta.'},{k:'asc',l:'Ascensore',o:SN},
+  {k:'piano',l:'Piano',o:['Intermedio (1°–3°)','Alto (4°+)','Terra'],s:['1°–3°','4°+','Terra']},
+  {k:'libera',l:'Libera',o:SN,h:"Libera al momento dell'acquisto."}]},
+ {id:'aff',t:'Affacci e spazi esterni',f:[
+  {k:'aff',l:'Affaccio',o:BDS,h:'Buono: verde, panorama. Discreto: strada tranquilla, palazzi. Scarso: traffico, autostrada.'},
+  {k:'balc',l:'Balconi',o:SN},{k:'terr',l:'Terrazza',o:SN,h:'Vivibile: ci sta un tavolo o un salottino.'}]},
+ {id:'int',t:'Spazi interni',f:[
+  {k:'distr',l:'Distribuzione',o:BDS,h:'Discreto: serve qualche modifica. Scarso: distribuita male o spazi piccoli.'},
+  {k:'bfin',l:'Bagni finestrati',o:['Tutti','In parte','Nessuno'],h:'Finestra vera, non su cavedio.'}]},
+ {id:'stato',t:'Stato e lavori',f:[
+  {k:'sbagni',l:'Stato bagni',o:STA},{k:'cucina',l:'Cucina',o:STA,h:'Mobili ed elettrodomestici inclusi e buoni, da sistemare, o da rifare/assente.'},
+  {k:'pav',l:'Pavimenti',o:['Buono','Da sovrapporre','Da rifare'],h:'Da sovrapporre: si posa sopra (es. SPC).'},
+  {k:'inf',l:'Infissi',o:['Buono','Da sistemare','Da cambiare']},
+  {k:'imp',l:'Impianti',o:STA,h:'Elettrico, idraulico, riscaldamento.'},
+  {k:'muri',l:'Muri e umidità',o:STA,h:'Da rifare: muffa, ponti termici, intonaci.'}]}];
+const SCORED=['cond','auto','pert','asc','piano','libera','aff','balc','terr','distr','bfin','sbagni','cucina','pav','inf','imp','muri'];
+const STATO=['sbagni','cucina','pav','inf','imp','muri'];
+const FIELD={};SECS.forEach(s=>s.f.forEach(f=>FIELD[f.k]=f));
+const DEF={budget:130000,
+ w:{cond:2,auto:3,pert:2,asc:2,piano:1,libera:1,aff:1,balc:2,terr:2,distr:2,bfin:2,sbagni:2,cucina:1,pav:2,inf:3,imp:3,muri:3},
+ zone:{Buono:1,Discreto:0.8,Scarso:0.5},
+ pen:{conLavori:5,no:15,s1:1,s2:2,s3:3},soglie:{alta:65,media:45},
+ val:{'SI':1,'NO':0,'Buono':1,'Discreto':0.5,'Scarso':0,'Intermedio (1°–3°)':1,'Alto (4°+)':0.5,'Terra':0,'Tutti':1,'In parte':0.5,'Nessuno':0,'Da sovrapporre':0.5,'Da sistemare':0.5,'Da rifare':0,'Da cambiare':0}};
+let CFG=JSON.parse(JSON.stringify(DEF));
+const H=new Map(); let sel=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur=n=>n==null||n===''||isNaN(n)?'–':Math.round(n).toLocaleString('it-IT')+' €';
+const fx=n=>String(Math.round(n*100)/100).replace('.',',');
+const val=v=>{const x=CFG.val[v];return typeof x==='number'?x:0};
+const tone=(k,v)=>{if(!v)return'';const x=k==='tratt'?(v==='SI'?1:0):k==='req'?{'Sì':1,'Con lavori':.5,'No':0}[v]:(FIELD[k]&&FIELD[k].z?{Buono:1,Discreto:.5,Scarso:0}[v]:val(v));return x>=1?'v-ok':x>0?'v-mid':'v-ko'};
+function calc(h){
+  const r={};const has=(h.nome||'')+(h.indirizzo||'')!=='';if(!has)return r;
+  const p=+h.prezzo||0, m=+h.mq||0; r.eurmq=p&&m?p/m:null;
+  const st=STATO.filter(k=>h[k]); if(st.length){let z=0,pa=0;st.forEach(k=>{const x=val(h[k]);if(x===0)z++;else if(x<1)pa++});
+    r.lavori=(h.imp==='Da rifare'||z>=2)?'Da ristrutturare':(z+pa>0?'Piccoli lavori':'Pronta')}
+  let sw=0,sv=0;SCORED.forEach(k=>{if(h[k]){const w=+CFG.w[k]||0;sw+=w;sv+=val(h[k])*w}});
+  if(sw>0)r.score=Math.round(100*sv/sw);
+  const zf=v=>{const x=CFG.zone[v];return typeof x==='number'?x:1};
+  r.fz=zf(h.pos)*zf(h.cont);
+  const pct=((p/CFG.budget)-1)*100; r.pct=pct;
+  r.penReq=h.req==='No'?CFG.pen.no:h.req==='Con lavori'?CFG.pen.conLavori:0;
+  r.penBud=Math.round(Math.min(Math.max(0,pct),5)*CFG.pen.s1+Math.max(0,Math.min(pct,10)-5)*CFG.pen.s2+Math.max(0,pct-10)*CFG.pen.s3);
+  if(r.score!=null)r.fin=Math.round(r.score*r.fz)-r.penReq-r.penBud;
+  r.fuori=p>CFG.budget&&h.tratt==='NO';
+  r.giud=r.fuori?'Sopra budget, non trattabile':r.fin==null?'':r.fin>=CFG.soglie.alta?'Da approfondire':r.fin>=CFG.soglie.media?'Valutabile':'Debole';
+  return r}
+function ranked(){
+  const L=[...H.values()].map(h=>({h,r:calc(h)}));
+  const R=L.filter(x=>x.r.fin!=null).sort((a,b)=>(a.r.fuori-b.r.fuori)||(b.r.fin-a.r.fin)||((+a.h.prezzo||0)-(+b.h.prezzo||0))||((a.h.ord||0)-(b.h.ord||0)));
+  R.forEach((x,i)=>x.r.rank=i+1);return L}
+const gcls=g=>g==='Da approfondire'?'p-ok':g==='Valutabile'?'p-mid':g?'p-ko':'';
+const lcls=l=>l==='Pronta'?'p-ok':l==='Piccoli lavori'?'p-mid':l?'p-ko':'';
+const barc=r=>r.fuori?'var(--ko)':r.fin>=CFG.soglie.alta?'var(--ok)':r.fin>=CFG.soglie.media?'var(--mid)':'var(--ko)';
+function renderList(){
+  const q=$('q').value.trim().toLowerCase(), s=$('sort').value;
+  let L=ranked().filter(x=>!q||((x.h.nome||'')+' '+(x.h.indirizzo||'')).toLowerCase().includes(q));
+  const big=1e12;
+  const key={rank:x=>x.r.rank||big,prezzo:x=>+x.h.prezzo||big,eurmq:x=>x.r.eurmq||big,score:x=>-(x.r.score??-big),new:x=>-(x.h.ord||0)}[s];
+  L.sort((a,b)=>key(a)-key(b)||((a.h.ord||0)-(b.h.ord||0)));
+  const c=$('cards');
+  if(!H.size){c.innerHTML='<div class="empty">Nessuna casa ancora. Tocca “+ Nuova casa”.</div>';return}
+  if(!L.length){c.innerHTML='<div class="empty">Nessuna casa trovata.</div>';return}
+  c.innerHTML=L.map(({h,r})=>`<button class="hc" type="button" data-id="${esc(h.id)}" aria-current="${h.id===sel}">
+    <span class="rk">${r.rank||'–'}<small>posto</small></span>
+    <span class="hn">${esc(h.nome||'Senza nome')}</span><span class="hs num">${r.fin??'–'}</span>
+    <span class="ha">${esc(h.indirizzo||'')}</span>
+    <span class="bar"><i style="width:${Math.max(0,Math.min(100,r.fin||0))}%;background:${barc(r)}"></i></span>
+    <span class="meta"><span class="num"><b>${eur(+h.prezzo||null)}</b></span><span class="num">${h.mq?esc(h.mq)+' m²':''}</span><span class="num">${r.eurmq?eur(r.eurmq)+'/m²':''}</span>
+    ${r.giud?`<span class="pill ${gcls(r.giud)}">${esc(r.giud)}</span>`:''}${r.lavori?`<span class="pill ${lcls(r.lavori)}">${esc(r.lavori)}</span>`:''}</span></button>`).join('');
+}
+function segHTML(f,h){const v=h[f.k]||'';return `<div class="it ${v?'':'unk'}" data-k="${f.k}"><div class="lt"><b>${esc(f.l)}</b>${SCORED.includes(f.k)?`<span class="w">peso ${esc(CFG.w[f.k])}</span>`:f.z?'<span class="w">fattore zona</span>':''}</div>
+  ${f.h?`<div class="hint">${esc(f.h)}</div>`:''}<div class="seg" role="group" aria-label="${esc(f.l)}">${f.o.map((o,i)=>`<button type="button" data-k="${f.k}" data-v="${esc(o)}" class="${tone(f.k,o)}" aria-pressed="${v===o}">${esc(f.s?f.s[i]:o)}</button>`).join('')}</div></div>`}
+function renderEd(){
+  const ed=$('ed'), h=sel&&H.get(sel);
+  $('vCase').classList.toggle('det',!!h);
+  if(!h){ed.innerHTML='<div class="empty">Scegli una casa dalla classifica o aggiungine una nuova.</div>';return}
+  const maps=h.indirizzo?`<a class="maps" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.indirizzo)}" target="_blank" rel="noopener">Apri in Mappe ↗</a>`:'';
+  ed.innerHTML=`<button class="btn ghost back" type="button" id="back">‹ Classifica</button>
+  <div class="edhead"><input class="nm" id="fNome" data-f="nome" value="${esc(h.nome||'')}" placeholder="Soprannome della casa" aria-label="Soprannome">
+    <div class="verdict" id="verdict"></div>
+    <input class="ad" id="fInd" data-f="indirizzo" value="${esc(h.indirizzo||'')}" placeholder="Indirizzo" aria-label="Indirizzo"><div id="mapsL">${maps}</div></div>
+  <div class="sum" id="sum"></div>
+  <div class="sec"><h3>Dati</h3><div class="nums">
+    <div class="fld"><label for="fPrezzo">Prezzo richiesto (€)</label><input id="fPrezzo" data-f="prezzo" inputmode="numeric" value="${esc(h.prezzo??'')}"></div>
+    <div class="fld"><label for="fMq">Superficie (m²)</label><input id="fMq" data-f="mq" inputmode="decimal" value="${esc(h.mq??'')}"></div>
+    <div class="fld"><span class="fl">€/m²</span><div class="ro num" id="eurmq"></div></div></div></div>
+  ${SECS.map(s=>`<div class="sec"><h3>${esc(s.t)}${s.sub?` <em>· ${esc(s.sub)}</em>`:''}</h3><div class="rows">${s.f.map(f=>segHTML(f,h)).join('')}</div></div>`).join('')}
+  <div class="sec"><h3>Note</h3><textarea id="fNote" data-f="note" aria-label="Note" placeholder="Pro, contro, cosa chiedere…">${esc(h.note||'')}</textarea></div>
+  <div class="foot"><span class="saved" id="saved"></span><span class="sp"></span><button class="btn danger" id="del" type="button">Elimina casa</button></div>`;
+  renderVerdict()}
+function renderVerdict(){
+  const h=sel&&H.get(sel);if(!h||!$('verdict'))return;
+  const r=ranked().find(x=>x.h.id===sel).r;
+  $('verdict').innerHTML=`<div class="big num">${r.fin??'–'}<small> /100</small></div><div class="vlab">${r.giud?`<span class="pill ${gcls(r.giud)}">${esc(r.giud)}</span>`:'<span class="w">compila i giudizi</span>'}</div>`;
+  const pen=(r.penReq||0)+(r.penBud||0);
+  $('sum').innerHTML=[['Posizione',r.rank?r.rank+'° su '+[...H.values()].filter(x=>calc(x).fin!=null).length:'–'],['Punteggio',r.score??'–'],['Fattore zona','×'+fx(r.fz??1)],
+    ['Penalità',pen?'−'+pen:'0'],['Prezzo vs budget',isFinite(r.pct)&&+h.prezzo?(r.pct>0?'+':'')+fx(r.pct)+'%':'–'],['Lavori',r.lavori||'–']]
+    .map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('');
+  $('eurmq').textContent=r.eurmq?eur(r.eurmq):'–';
+  const ml=$('mapsL');if(ml)ml.innerHTML=h.indirizzo?`<a class="maps" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.indirizzo)}" target="_blank" rel="noopener">Apri in Mappe ↗</a>`:'';
+}
+/* ---------- salvataggio sull'iPad ---------- */
+const KEY='progettoCasa.v1'; let saveT=null;
+function stat(t,on){const s=$('status');s.textContent=t;s.classList.toggle('on',!!on)}
+function savedMsg(t){const s=$('saved');if(s)s.textContent=t}
+function payload(){return{app:'progetto-casa',versione:1,salvato:new Date().toISOString(),config:CFG,case:[...H.values()]}}
+function writeNow(){try{localStorage.setItem(KEY,JSON.stringify(payload()));savedMsg('Salvato sull\'iPad');return true}catch(e){stat('Non riesco a salvare: la memoria del browser non è disponibile. Salva subito un backup.',1);return false}}
+function queueSave(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;writeNow()},400);savedMsg('Modifiche in corso…')}
+function flush(){clearTimeout(saveT);saveT=null;writeNow()}
+function applyData(d){H.clear();(d.case||[]).forEach((h,i)=>{const id=h.id||('c'+i+Date.now().toString(36));H.set(id,{...h,id})});
+  const c=d.config||{};CFG={...JSON.parse(JSON.stringify(DEF)),...JSON.parse(JSON.stringify(c))};CFG.w={...DEF.w,...(c.w||{})};CFG.val={...DEF.val,...(c.val||{})};CFG.zone={...DEF.zone,...(c.zone||{})};CFG.pen={...DEF.pen,...(c.pen||{})};CFG.soglie={...DEF.soglie,...(c.soglie||{})}}
+function setField(k,v){const h=H.get(sel);if(!h)return;if(v===''||v==null)delete h[k];else h[k]=v;queueSave(sel);renderList();renderVerdict()}
+/* ---------- eventi ---------- */
+$('cards').addEventListener('click',e=>{const b=e.target.closest('.hc');if(!b)return;sel=b.dataset.id;renderList();renderEd();window.scrollTo(0,0)});
+$('q').addEventListener('input',renderList);$('sort').addEventListener('change',renderList);
+$('ed').addEventListener('click',e=>{
+  const b=e.target.closest('.seg button');
+  if(b){const k=b.dataset.k,v=b.dataset.v,h=H.get(sel),nv=h[k]===v?'':v;
+    b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===nv));b.closest('.it').classList.toggle('unk',!nv);setField(k,nv);return}
+  if(e.target.id==='back'){sel=null;renderList();renderEd();return}
+  if(e.target.id==='del'){const h=H.get(sel);ask(`Eliminare “${h.nome||h.indirizzo||'questa casa'}”? Non si può annullare.`,()=>{H.delete(sel);sel=null;flush();renderList();renderEd()})}});
+$('ed').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;let v=e.target.value;
+  if(f==='prezzo'||f==='mq'){v=v.replace(/[^\d,.]/g,'');if(f==='prezzo')v=v.replace(/[.,]/g,'');else v=v.replace(',','.');v=v===''?'':+v}
+  setField(f,v)});
+$('addBtn').addEventListener('click',()=>{
+  const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const ord=Math.max(0,...[...H.values()].map(h=>h.ord||0))+1;H.set(id,{id,ord,nome:'',creato:new Date().toLocaleDateString('it-IT')});
+  sel=id;show('case');renderList();renderEd();$('fNome').focus()});
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>show(t.dataset.v)));
+function show(v){document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.v===v));
+  $('vCase').style.display=v==='case'?'':'none';$('vImp').classList.toggle('on',v==='imp');$('vGuida').classList.toggle('on',v==='guida');if(v==='imp')renderImp()}
+let dlgOk=null;function ask(t,ok){$('dlgT').textContent=t;dlgOk=ok;$('dlg').classList.add('on');$('dlgNo').focus()}
+$('dlgNo').addEventListener('click',()=>$('dlg').classList.remove('on'));
+$('dlgYes').addEventListener('click',()=>{$('dlg').classList.remove('on');if(dlgOk)dlgOk()});
+/* ---------- impostazioni ---------- */
+function saveCfg(){queueSave();renderTop();renderList();renderVerdict()}
+function numIn(id,label,v,step){return `<div class="fld"><label for="${id}">${esc(label)}</label><input id="${id}" inputmode="decimal" value="${esc(String(v).replace('.',','))}"></div>`}
+function renderImp(){
+  $('sBudget').value=CFG.budget;
+  $('sWeights').innerHTML=SCORED.map(k=>`<div class="stepw"><span>${esc(FIELD[k].l)}</span><span class="step"><button type="button" data-w="${k}" data-d="-1" aria-label="Meno">−</button><output>${esc(CFG.w[k])}</output><button type="button" data-w="${k}" data-d="1" aria-label="Più">+</button></span></div>`).join('');
+  $('sZone').innerHTML=BDS.map(b=>numIn('z_'+b,b+' (fattore)',CFG.zone[b])).join('');
+  $('sPen').innerHTML=[['p_conLavori','Requisito “Con lavori” (punti)',CFG.pen.conLavori],['p_no','Requisito “No” (punti)',CFG.pen.no],['p_s1','Sopra budget fino a +5%: punti per 1%',CFG.pen.s1],['p_s2','Da +5% a +10%: punti per 1%',CFG.pen.s2],['p_s3','Oltre +10%: punti per 1%',CFG.pen.s3],['t_alta','“Da approfondire” da',CFG.soglie.alta],['t_media','“Valutabile” da',CFG.soglie.media]].map(a=>numIn(...a)).join('');
+  $('sVal').innerHTML=Object.keys(DEF.val).map((k,i)=>numIn('v_'+i,k,CFG.val[k])).join('')}
+$('vImp').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const k=b.dataset.w;CFG.w[k]=Math.max(0,Math.min(5,(+CFG.w[k]||0)+(+b.dataset.d)));b.parentNode.querySelector('output').textContent=CFG.w[k];saveCfg()});
+$('vImp').addEventListener('input',e=>{const id=e.target.id,n=parseFloat(e.target.value.replace(/\./g,id==='sBudget'?'':'.').replace(',','.'));if(isNaN(n))return;
+  if(id==='sBudget')CFG.budget=n;else if(id.startsWith('z_'))CFG.zone[id.slice(2)]=n;else if(id.startsWith('p_'))CFG.pen[id.slice(2)]=n;
+  else if(id==='t_alta')CFG.soglie.alta=n;else if(id==='t_media')CFG.soglie.media=n;else if(id.startsWith('v_'))CFG.val[Object.keys(DEF.val)[+id.slice(2)]]=n;else return;saveCfg()});
+$('copyAll').addEventListener('click',async()=>{const cols=['Casa','Indirizzo','Prezzo','mq','€/mq',...SECS.flatMap(s=>s.f.map(f=>f.l)),'Lavori','Punteggio','Fattore zona','Punteggio finale','Giudizio','Classifica','Note'];
+  const rows=ranked().sort((a,b)=>(a.r.rank||999)-(b.r.rank||999)).map(({h,r})=>[h.nome,h.indirizzo,h.prezzo,h.mq,r.eurmq?Math.round(r.eurmq):'',...SECS.flatMap(s=>s.f.map(f=>h[f.k]||'')),r.lavori||'',r.score??'',fx(r.fz??1),r.fin??'',r.giud||'',r.rank||'',(h.note||'').replace(/\s*\n\s*/g,' · ')].map(x=>String(x??'').replace(/\t/g,' ')).join('\t'));
+  try{await navigator.clipboard.writeText([cols.join('\t'),...rows].join('\n'));$('copyMsg').textContent='Copiato: incollalo in Excel.'}catch(e){$('copyMsg').textContent='Copia non consentita qui.'}});
+function renderTop(){$('budgetTxt').innerHTML='Budget <b>'+esc(eur(CFG.budget))+'</b>'}
+/* ---------- backup ---------- */
+function bkName(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `progetto-casa-backup-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`}
+async function saveBackup(){flush();const txt=JSON.stringify(payload(),null,1),name=bkName();
+  try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Backup Progetto casa'});done();return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);done()}catch(e){$('bkMsg').textContent='Non riesco a creare il file su questo dispositivo.'}
+  function done(){try{localStorage.setItem(KEY+'.ultimoBackup',new Date().toLocaleString('it-IT'))}catch(e){}bkInfo()}}
+function bkInfo(){let t='';try{t=localStorage.getItem(KEY+'.ultimoBackup')||''}catch(e){}$('bkMsg').textContent=t?'Ultimo backup: '+t:'Nessun backup ancora.'}
+$('bkSave').addEventListener('click',saveBackup);
+$('bkTop').addEventListener('click',()=>{show('imp');window.scrollTo(0,0)});
+$('bkFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();
+  r.onload=()=>{let d;try{d=JSON.parse(r.result)}catch(x){$('bkMsg').textContent='Questo file non è un backup valido.';return}
+    if(!d||!Array.isArray(d.case)){$('bkMsg').textContent='Questo file non è un backup di Progetto casa.';return}
+    const go=()=>{applyData(d);sel=null;flush();renderTop();renderList();renderEd();renderImp();bkInfo();$('bkMsg').textContent='Caricate '+d.case.length+' case dal backup.'};
+    if(H.size){$('dlgYes').textContent='Sostituisci';ask(`Sostituire le ${H.size} case di questo iPad con le ${d.case.length} del backup?`,()=>{$('dlgYes').textContent='Elimina';go()})}else go()};
+  r.readAsText(f)});
+$('dlgNo').addEventListener('click',()=>{$('dlgYes').textContent='Elimina'});
+/* ---------- avvio ---------- */
+renderTop();
+(()=>{let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+  if(d)applyData(d);
+  renderTop();renderList();
+  if(!H.size){$('cards').innerHTML='<div class="empty">Nessuna casa ancora. Tocca “+ Nuova casa”, oppure carica un backup da Impostazioni → Backup.</div>'}
+  else if(window.innerWidth>760){const t=ranked().find(x=>x.r.rank===1);if(t){sel=t.h.id;renderList()}}
+  renderEd();bkInfo();
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
